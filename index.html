@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Uni Planner - 대학생 개인 학업 일정 관리</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- App Stylesheet -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- App Wrapper -->
+  <div class="app-container">
+    
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="logo-section">
+        <i class="fas fa-graduation-cap"></i>
+        <h1>My Uni Planner</h1>
+      </div>
+      
+      <div class="header-actions">
+        <!-- Export / Import Buttons -->
+        <button id="export-data-btn" class="btn btn-icon btn-secondary" title="데이터 백업 (JSON 내보내기)">
+          <i class="fas fa-download"></i> <span>내보내기</span>
+        </button>
+        <button id="import-data-btn" class="btn btn-icon btn-secondary" title="데이터 복원 (JSON 불러오기)">
+          <i class="fas fa-upload"></i> <span>불러오기</span>
+        </button>
+        
+        <!-- Bulk Reset Button -->
+        <button id="reset-all-btn" class="btn btn-icon btn-danger-outline" title="전체 데이터 초기화">
+          <i class="fas fa-trash-alt"></i> <span>전체 초기화</span>
+        </button>
+        
+        <div class="theme-divider"></div>
+        
+        <!-- Dark Mode Toggle -->
+        <button id="theme-toggle-btn" class="btn btn-icon btn-secondary" title="테마 변경 (라이트/다크)">
+          <i class="fas fa-moon"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Top Dashboard Section -->
+    <section class="dashboard-section">
+      <!-- 1. Stats Counter Grid -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon bg-navy"><i class="fas fa-list-check"></i></div>
+          <div class="stat-info">
+            <span class="stat-lbl">전체 일정</span>
+            <span class="stat-val" id="stat-total">0</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon bg-blue"><i class="fas fa-pause"></i></div>
+          <div class="stat-info">
+            <span class="stat-lbl">시작 전</span>
+            <span class="stat-val" id="stat-not-started">0</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon bg-orange"><i class="fas fa-spinner"></i></div>
+          <div class="stat-info">
+            <span class="stat-lbl">진행 중</span>
+            <span class="stat-val" id="stat-in-progress">0</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon bg-green"><i class="fas fa-check-double"></i></div>
+          <div class="stat-info">
+            <span class="stat-lbl">완료</span>
+            <span class="stat-val" id="stat-completed">0</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon bg-pink"><i class="fas fa-clock"></i></div>
+          <div class="stat-info">
+            <span class="stat-lbl">마감 임박 (7일)</span>
+            <span class="stat-val" id="stat-urgent">0</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon bg-red"><i class="fas fa-calendar-times"></i></div>
+          <div class="stat-info">
+            <span class="stat-lbl">마감 지남</span>
+            <span class="stat-val" id="stat-overdue">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Dual Sub-Dashboard (Nearest Item + Weekly Feed) -->
+      <div class="sub-dashboard-grid">
+        <!-- Nearest Item -->
+        <div class="panel-card glass-panel flex-column">
+          <div class="panel-header">
+            <h3><i class="fas fa-star text-orange"></i> 가장 가까운 마감 일정</h3>
+          </div>
+          <div id="nearest-deadline-box" class="panel-body flex-center">
+            <!-- Dynamic Content -->
+            <div class="empty-state">
+              <p>예정된 일정이 없습니다.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Weekly Feed -->
+        <div class="panel-card glass-panel flex-column">
+          <div class="panel-header">
+            <h3><i class="fas fa-calendar-week text-blue"></i> 이번 주 마감 일정</h3>
+          </div>
+          <div id="weekly-schedules-list" class="panel-body list-scroll">
+            <!-- Dynamic Content -->
+            <div class="empty-state">
+              <p>이번 주에 마감되는 일정이 없습니다.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Workspace Grid -->
+    <main class="main-workspace">
+      
+      <!-- Left Column: Course Manager & Filters -->
+      <aside class="workspace-sidebar">
+        
+        <!-- Course Section -->
+        <div class="panel-card">
+          <div class="panel-header flex-between">
+            <h3><i class="fas fa-book"></i> 내 과목</h3>
+            <button id="add-course-btn" class="btn btn-primary btn-xs" title="과목 추가">
+              <i class="fas fa-plus"></i> 과목 추가
+            </button>
+          </div>
+          <div id="sidebar-courses-list" class="panel-body vertical-list">
+            <!-- Dynamic courses loaded here -->
+          </div>
+        </div>
+
+        <!-- Filters Section -->
+        <div class="panel-card">
+          <div class="panel-header flex-between">
+            <h3><i class="fas fa-sliders"></i> 검색 및 필터</h3>
+            <button id="reset-filters-btn" class="btn btn-secondary btn-xs" title="검색 및 필터 초기화">
+              <i class="fas fa-rotate-left"></i> 초기화
+            </button>
+          </div>
+          <div class="panel-body form-list">
+            <!-- Keyword Search -->
+            <div class="form-group">
+              <label for="search-input"><i class="fas fa-magnifying-glass"></i> 검색어</label>
+              <div class="search-input-wrapper">
+                <input type="text" id="search-input" class="form-control" placeholder="일정명, 과목명, 메모 검색...">
+                <button id="clear-search-btn" class="btn-clear hidden"><i class="fas fa-xmark"></i></button>
+              </div>
+            </div>
+
+            <!-- Type Filter -->
+            <div class="form-group">
+              <label for="filter-type">일정 유형</label>
+              <select id="filter-type" class="form-control">
+                <option value="">전체 유형</option>
+                <option value="과제">과제</option>
+                <option value="시험">시험</option>
+                <option value="발표">발표</option>
+                <option value="팀 프로젝트">팀 프로젝트</option>
+                <option value="수업 준비">수업 준비</option>
+                <option value="기타">기타</option>
+              </select>
+            </div>
+
+            <!-- Course Filter -->
+            <div class="form-group">
+              <label for="filter-course">과목</label>
+              <select id="filter-course" class="form-control">
+                <option value="">전체 과목</option>
+                <option value="unassigned">과목 미지정</option>
+                <!-- Dynamic courses -->
+              </select>
+            </div>
+
+            <!-- Status Filter -->
+            <div class="form-group">
+              <label for="filter-status">진행 상태</label>
+              <select id="filter-status" class="form-control">
+                <option value="">전체 상태</option>
+                <option value="시작 전">시작 전</option>
+                <option value="진행 중">진행 중</option>
+                <option value="완료">완료</option>
+                <option value="overdue">마감 지남</option>
+              </select>
+            </div>
+
+            <!-- Importance Filter -->
+            <div class="form-group">
+              <label for="filter-importance">중요도</label>
+              <select id="filter-importance" class="form-control">
+                <option value="">전체 중요도</option>
+                <option value="높음">높음</option>
+                <option value="보통">보통</option>
+                <option value="낮음">낮음</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Column: Schedule Lists Workspace -->
+      <section class="workspace-content">
+        <!-- Title Bar & View Settings -->
+        <div class="workspace-header-bar">
+          <div class="workspace-title-group">
+            <h2>내 학업 일정</h2>
+            <span class="schedule-count-badge" id="filtered-count">0</span>
+          </div>
+
+          <div class="workspace-controls">
+            <!-- Sorting dropdown -->
+            <div class="sort-selector">
+              <i class="fas fa-sort"></i>
+              <select id="sort-selector" class="form-control-sm">
+                <option value="due-asc">마감일 빠른 순</option>
+                <option value="due-desc">마감일 늦은 순</option>
+                <option value="importance-desc">중요도 높은 순</option>
+                <option value="created-desc">최근 등록 순</option>
+                <option value="created-asc">오래된 등록 순</option>
+                <option value="course-asc">과목명 가나다순</option>
+              </select>
+            </div>
+
+            <!-- View switcher toggler -->
+            <div class="view-switcher">
+              <button id="view-card-btn" class="btn btn-secondary btn-sm active" title="카드 보기">
+                <i class="fas fa-grip"></i>
+              </button>
+              <button id="view-list-btn" class="btn btn-secondary btn-sm" title="목록 보기">
+                <i class="fas fa-list"></i>
+              </button>
+            </div>
+
+            <!-- Bulk Delete Completed Button -->
+            <button id="bulk-delete-completed-btn" class="btn btn-danger-outline btn-sm hidden" title="완료된 일정을 모두 삭제합니다">
+              <i class="fas fa-broom"></i> <span>완료 일정 정리</span>
+            </button>
+
+            <!-- New Schedule Button -->
+            <button id="add-schedule-btn" class="btn btn-primary btn-sm" title="새 일정 추가">
+              <i class="fas fa-plus"></i> <span>새 일정 추가</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Main schedule items loading area -->
+        <div id="schedule-workspace-items">
+          <!-- Dynamic cards or table list rendered here -->
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Global Modals System -->
+  
+  <!-- 1. COURSE FORM MODAL -->
+  <div id="course-modal" class="modal-backdrop hidden">
+    <div class="modal-box glass-card">
+      <div class="modal-header">
+        <h3 id="course-modal-title">새 과목 등록</h3>
+        <button class="modal-close" id="close-course-modal-btn" title="닫기"><i class="fas fa-times"></i></button>
+      </div>
+      <form id="course-form" novalidate>
+        <input type="hidden" id="course-id-field">
+        
+        <div class="form-group">
+          <label for="course-name-input">과목명 <span class="text-red">*</span></label>
+          <input type="text" id="course-name-input" class="form-control" placeholder="예: 영문학개론 (필수)" required>
+          <span class="error-msg" id="err-course-name"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="course-professor-input">담당 교수명</label>
+          <input type="text" id="course-professor-input" class="form-control" placeholder="예: 김교수 (선택)">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="course-days-input">강의 요일</label>
+            <input type="text" id="course-days-input" class="form-control" placeholder="예: 월, 수 (선택)">
+          </div>
+          <div class="form-group">
+            <label for="course-time-input">강의 시간</label>
+            <input type="text" id="course-time-input" class="form-control" placeholder="예: 14:00 - 15:30 (선택)">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="course-room-input">강의실</label>
+          <input type="text" id="course-room-input" class="form-control" placeholder="예: 인문관 302호 (선택)">
+        </div>
+
+        <div class="form-group">
+          <label>과목 구분 색상</label>
+          <div class="color-picker-grid">
+            <label class="color-pick-option bg-navy-choice">
+              <input type="radio" name="course-color" value="navy" checked>
+              <span class="color-dot"></span>
+            </label>
+            <label class="color-pick-option bg-skyblue-choice">
+              <input type="radio" name="course-color" value="skyblue">
+              <span class="color-dot"></span>
+            </label>
+            <label class="color-pick-option bg-green-choice">
+              <input type="radio" name="course-color" value="green">
+              <span class="color-dot"></span>
+            </label>
+            <label class="color-pick-option bg-purple-choice">
+              <input type="radio" name="course-color" value="purple">
+              <span class="color-dot"></span>
+            </label>
+            <label class="color-pick-option bg-orange-choice">
+              <input type="radio" name="course-color" value="orange">
+              <span class="color-dot"></span>
+            </label>
+            <label class="color-pick-option bg-pink-choice">
+              <input type="radio" name="course-color" value="pink">
+              <span class="color-dot"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancel-course-modal-btn">취소</button>
+          <button type="submit" class="btn btn-primary" id="save-course-btn">과목 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. SCHEDULE FORM MODAL -->
+  <div id="schedule-modal" class="modal-backdrop hidden">
+    <div class="modal-box glass-card">
+      <div class="modal-header">
+        <h3 id="schedule-modal-title">새 일정 등록</h3>
+        <button class="modal-close" id="close-schedule-modal-btn" title="닫기"><i class="fas fa-times"></i></button>
+      </div>
+      <form id="schedule-form" novalidate>
+        <input type="hidden" id="sched-id-field">
+        
+        <div class="form-group">
+          <label for="sched-title-input">일정 제목 <span class="text-red">*</span></label>
+          <input type="text" id="sched-title-input" class="form-control" placeholder="예: 영문학개론 에세이 제출 (50자 이내, 필수)" maxlength="50" required>
+          <span class="error-msg" id="err-sched-title"></span>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="sched-type-input">일정 유형 <span class="text-red">*</span></label>
+            <select id="sched-type-input" class="form-control" required>
+              <option value="">유형 선택...</option>
+              <option value="과제">과제</option>
+              <option value="시험">시험</option>
+              <option value="발표">발표</option>
+              <option value="팀 프로젝트">팀 프로젝트</option>
+              <option value="수업 준비">수업 준비</option>
+              <option value="기타">기타</option>
+            </select>
+            <span class="error-msg" id="err-sched-type"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="sched-course-input">연결할 과목</label>
+            <select id="sched-course-input" class="form-control">
+              <option value="">과목 선택 안 함 (과목 미지정)</option>
+              <option value="NEW_COURSE">+ 새 과목 추가...</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="sched-date-input">마감 날짜 <span class="text-red">*</span></label>
+            <input type="date" id="sched-date-input" class="form-control" required>
+            <span class="error-msg" id="err-sched-date"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="sched-time-input">마감 시간</label>
+            <input type="time" id="sched-time-input" class="form-control" value="23:59">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="sched-importance-input">중요도</label>
+            <select id="sched-importance-input" class="form-control">
+              <option value="보통" selected>보통</option>
+              <option value="높음">높음</option>
+              <option value="낮음">낮음</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="sched-status-input">진행 상태</label>
+            <select id="sched-status-input" class="form-control">
+              <option value="시작 전" selected>시작 전</option>
+              <option value="진행 중">진행 중</option>
+              <option value="완료">완료</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="sched-memo-input">메모 (500자 이내)</label>
+          <textarea id="sched-memo-input" class="form-control" rows="4" placeholder="제출 방법, 시험 범위, 준비물, 역할 분담 등의 메모 입력 (500자 이내, 선택)" maxlength="500"></textarea>
+          <span class="error-msg" id="err-sched-memo"></span>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancel-schedule-modal-btn">취소</button>
+          <button type="submit" class="btn btn-primary" id="save-schedule-btn">일정 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. SCHEDULE DETAIL VIEW MODAL -->
+  <div id="detail-modal" class="modal-backdrop hidden">
+    <div class="modal-box glass-card detail-modal-box">
+      <div class="modal-header">
+        <h3 id="detail-modal-title">일정 상세 내용</h3>
+        <button class="modal-close" id="close-detail-modal-btn" title="닫기"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="detail-body">
+        
+        <div class="detail-banner-row">
+          <span id="detail-type-badge" class="badge">과제</span>
+          <span id="detail-course-badge" class="badge bg-navy">영문학개론</span>
+          <span id="detail-importance-badge" class="badge">중요도: 보통</span>
+        </div>
+
+        <h2 id="detail-title-heading" class="detail-heading">에세이 마감</h2>
+        
+        <div class="detail-info-grid">
+          <div class="detail-info-item">
+            <span class="lbl"><i class="far fa-calendar-check"></i> 마감 일시</span>
+            <span class="val" id="detail-due-val">2026년 6월 25일 23시 59분</span>
+          </div>
+          <div class="detail-info-item">
+            <span class="lbl"><i class="fas fa-hourglass-half"></i> 남은 시간 (D-day)</span>
+            <span class="val" id="detail-dday-val">D-4</span>
+          </div>
+          <div class="detail-info-item">
+            <span class="lbl"><i class="fas fa-bars-progress"></i> 진행 상태</span>
+            <span class="val" id="detail-status-val">시작 전</span>
+          </div>
+          <div class="detail-info-item">
+            <span class="lbl"><i class="far fa-clock"></i> 등록일 / 수정일</span>
+            <span class="val" id="detail-time-val">2026-06-21 16:34</span>
+          </div>
+        </div>
+
+        <div class="detail-memo-section">
+          <h4><i class="far fa-note-sticky"></i> 상세 메모</h4>
+          <div class="detail-memo-content" id="detail-memo-box">
+            메모 내용이 이곳에 표시됩니다.
+          </div>
+        </div>
+
+        <div class="modal-footer flex-between" style="margin-top: 2rem;">
+          <div class="detail-left-actions">
+            <!-- Toggle complete quickly inside detail -->
+            <button id="detail-toggle-status-btn" class="btn btn-secondary btn-sm">
+              <i class="far fa-check-circle"></i> <span>완료로 변경</span>
+            </button>
+          </div>
+          
+          <div class="detail-right-actions">
+            <button id="detail-delete-btn" class="btn btn-danger-outline btn-sm" title="삭제">
+              <i class="far fa-trash-can"></i> 삭제
+            </button>
+            <button id="detail-edit-btn" class="btn btn-primary btn-sm" title="수정">
+              <i class="far fa-pen-to-square"></i> 수정
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="close-detail-modal-action-btn">닫기</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. DATA IMPORT FILE SELECT MODAL -->
+  <div id="import-modal" class="modal-backdrop hidden">
+    <div class="modal-box glass-card">
+      <div class="modal-header">
+        <h3>백업 데이터 불러오기</h3>
+        <button class="modal-close" id="close-import-modal-btn" title="닫기"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body form-list">
+        <p style="font-size: 0.875rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1rem;">
+          이전에 내보낸 JSON 백업 파일(`my-uni-planner-backup.json`)을 업로드하여 데이터를 복원합니다.
+        </p>
+        
+        <div class="form-group">
+          <label>백업 파일 선택 (.json)</label>
+          <div class="file-upload-wrapper">
+            <i class="fas fa-file-import file-upload-icon"></i>
+            <div class="file-upload-text" id="import-file-lbl">여기를 클릭하거나 파일을 끌어서 업로드하세요.</div>
+            <input type="file" id="import-file-input" class="file-upload-input" accept=".json">
+          </div>
+          <span class="error-msg" id="err-import-file"></span>
+        </div>
+
+        <div class="form-group hidden" id="import-options-group">
+          <label>가져오기 방식 선택</label>
+          <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.25rem;">
+            <label class="radio-label">
+              <input type="radio" name="import-mode" value="append" checked>
+              <span>기존 데이터에 추가 (중복되지 않는 과목 및 일정 누적)</span>
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="import-mode" value="overwrite">
+              <span>기존 데이터를 지우고 교체 (완전 덮어쓰기)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancel-import-modal-btn">취소</button>
+          <button type="button" class="btn btn-primary" id="confirm-import-btn" disabled>데이터 불러오기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Floating Toast Message Box -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- App Script -->
+  <script src="app.js"></script>
+</body>
+</html>
